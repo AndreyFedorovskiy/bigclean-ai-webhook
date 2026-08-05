@@ -3,10 +3,17 @@ from flask_cors import CORS
 import requests
 import os
 
+from business_author import generate_masterpiece
+
 app = Flask(__name__)
 CORS(app)
 
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")  # API-ключ через переменные окружения
+
+
+def _text_response(text, status=200):
+    """Оборачивает текст в формат ответа BotHelp."""
+    return jsonify({"messages": [{"type": "text", "text": text}]}), status
 
 @app.route('/webhook', methods=['POST'])
 def webhook():
@@ -59,6 +66,28 @@ def webhook():
                 }
             ]
         }), 500
+
+@app.route('/webhook/business-author', methods=['POST'])
+def business_author():
+    """ИИ-агент «Автор Бизнес-Литературы»: пишет оригинальные шедевры."""
+    data = request.json or {}
+    user_message = data.get('message', '')
+
+    if not OPENAI_API_KEY:
+        return _text_response(
+            "⚠️ Не настроен ключ доступа к модели. Обратитесь к администратору.",
+            500,
+        )
+
+    if not user_message.strip():
+        return _text_response(
+            "Напишите тему, аудиторию и формат — и я создам для вас "
+            "оригинальный бизнес-текст уровня мирового бестселлера."
+        )
+
+    reply, status = generate_masterpiece(user_message, OPENAI_API_KEY)
+    return _text_response(reply, status)
+
 
 if __name__ == '__main__':
     port = int(os.environ.get("PORT", 5000))
